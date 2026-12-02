@@ -67,6 +67,7 @@ aside .me{margin-top:auto}
 .tag.no{background:#fde0e0;color:#a11}
 .tag.wait{background:#fff0c2;color:#7a5a00}
 .opt{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #ddd;border-radius:8px;margin:6px 0;cursor:pointer;background:#fff}.opt.on{border-color:#e6b800;background:#fff9d6}.opt input{width:auto;margin:0}
+.opt.mo{align-items:flex-start}.opt.mo input{margin-top:3px}.opt.mo.cc.on{border-color:#d9534f;background:#fff1f0}.opt.mo.bcc.on,.opt.mo.one.on{border-color:#2e9e5b;background:#eefaf2}.mt{font-size:12px;color:#7a5a00}.warn{color:#9a1c1c;background:#fff1f0;border:1px solid #f1b3ae;border-radius:8px;padding:8px 10px;margin-top:6px}.exl{border:1px solid #ddd;border-radius:8px;margin-top:8px;background:#fff}.exh{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px;background:#f6f4ee;border-bottom:1px solid #e3e0d8}.exb{max-height:190px;overflow:auto}.exr{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:5px 10px;border-bottom:1px solid #f0eee8}.exr:last-child{border-bottom:0}
 .lbox{max-height:170px;overflow:auto;border:1px solid #ddd;border-radius:8px;padding:6px 10px;background:#fff}.lbox label,.gh label{display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer}.gh{position:sticky;top:0;background:#f1efe9;padding:4px 8px;border-bottom:1px solid #e3e0d8;z-index:1}
 .ct{min-width:1250px;font-size:14px;overflow:visible}.ct th{white-space:nowrap;padding:10px 12px}.ct td{vertical-align:top;padding:10px 12px}.ct td.nw{white-space:nowrap}.ct td.wr{min-width:170px;max-width:340px;overflow-wrap:anywhere}
 .ct td.ac,.ct th.ac{position:sticky;right:0;white-space:nowrap;background:#fff;box-shadow:-8px 0 8px -8px #0003}.ct th.ac{background:#fafaf8}
@@ -539,9 +540,7 @@ function vEdit() {
     ${listBox(ed)}
     ${whoBox(ed)}
     ${extraBox(ed)}
-    <div class=fl>4. Cách gửi thư</div>
-    <div class=seg>${[["bcc", "Thư chung · BCC"], ["cc", "Thư chung · CC"], ["one", "Từng người một thư"]].map(([v, l]) => `<button class="${v == ed.mode ? "on" : ""}" onclick="E().mode='${v}';save();go()">${l}</button>`).join("")}</div>
-    <div class=m>${HINT[ed.mode]}${ed.mode != "one" ? ` Tối đa <input type=number min=1 max=500 style="width:62px;padding:2px 5px" value=${ed.grp} onchange="E().grp=Math.min(500,Math.max(1,+this.value||150));save();go()"> người/thư.` : ""}</div>
+    ${modeBox(ed)}
     <div id=sp style="margin-top:12px;padding-top:10px;border-top:1px solid #eee">${sendBox()}</div></div>
     <details ${op("t")} ontoggle="(cur.op ??= {}).t = this.open"><summary>Giao diện thư (màu, phông, cỡ chữ)</summary><div>${thm()}</div></details>
     <div class=card>
@@ -620,7 +619,7 @@ async function run(id) {
   if (!todo.length) return alert(all.length ? "Hôm nay đã hết hạn mức gửi." : c.who == "pick" ? "Chưa chọn ai, hoặc những người đã chọn đều đã nhận thư này rồi." : "Không còn ai để gửi.");
   const units = []; for (let k = 0; k < todo.length; k += G) units.push(todo.slice(k, k + G));
   const att = c.files.length, nExtra = (c.extra || []).length;
-  if (!(await ask(`Xác nhận gửi thư?\n\n• Tên thư: ${c.name || "(chưa đặt tên)"}\n• Tiêu đề: ${c.subject}\n• Gửi từ: ${U.email}\n• Danh sách: ${lnames(c)}${c.who == "pick" ? " (chỉ những người đã tích chọn)" : ""}${nExtra ? ` + ${nExtra} email nhập tay` : ""}\n• Người nhận: ${todo.length} người\n• Ví dụ: ${todo.slice(0, 3).map(x => x.email).join(", ")}${todo.length > 3 ? ` và ${todo.length - 3} người khác` : ""}\n• Cách gửi: ${units.length} thư${one ? ", mỗi người một thư riêng" : `, ${mode == "bcc" ? "BCC" : "CC"}, tối đa ${G} người/thư`}${att ? `\n• Tệp đính kèm: ${att}` : ""}${todo.length < all.length ? `\n\nHôm nay chỉ gửi được ${todo.length}/${all.length} người (giới hạn mỗi ngày), phần còn lại gửi tiếp vào hôm sau.` : ""}\n\nThư đã gửi đi không thể thu hồi.`, "Gửi thư"))) return;
+  if (!(await ask(`Xác nhận gửi thư?\n\n• Tên thư: ${c.name || "(chưa đặt tên)"}\n• Tiêu đề: ${c.subject}\n• Gửi từ: ${U.email}\n• Danh sách: ${lnames(c)}${c.who == "pick" ? " (chỉ những người đã tích chọn)" : ""}${nExtra ? ` + ${nExtra} email nhập tay` : ""}\n• Người nhận: ${todo.length} người\n• Ví dụ: ${todo.slice(0, 3).map(x => x.email).join(", ")}${todo.length > 3 ? ` và ${todo.length - 3} người khác` : ""}\n• Cách gửi: ${units.length} thư${one ? ", mỗi người một thư riêng" : `, ${mode == "bcc" ? "BCC (ẩn email người nhận)" : "CC (HIỆN email của mọi người cho nhau)"}, tối đa ${G} người/thư`}${att ? `\n• Tệp đính kèm: ${att}` : ""}${todo.length < all.length ? `\n\nHôm nay chỉ gửi được ${todo.length}/${all.length} người (giới hạn mỗi ngày), phần còn lại gửi tiếp vào hôm sau.` : ""}\n\nThư đã gửi đi không thể thu hồi.`, "Gửi thư"))) return;
   const per = one ? Math.max(1, D.set.batch) : 1;
   RUN = 1; STOP = 0; LOG = []; let fails = 0;
   say(`Còn ${all.length} người chưa gửi. Hôm nay còn được gửi ${room} người. Sẽ gửi ${units.length} thư.`);
@@ -932,16 +931,38 @@ function parseExtra(txt) {
 }
 function addExtra() {
   const e = E(), box = $("#ex"); if (!box || !box.value.trim()) return toast("Nhập ít nhất một email.", "err");
-  const items = parseExtra(box.value), ok = items.filter(x => x.email), bad = items.length - ok.length, have = new Set((e.extra ||= []).map(x => x.email)); let add = 0;
+  const items = parseExtra(box.value), ok = items.filter(x => x.email), bad = items.filter(x => x.bad), have = new Set((e.extra ||= []).map(x => x.email)); let add = 0;
   for (const x of ok) if (!have.has(x.email) && e.extra.length < 2000) { e.extra.push({email: x.email, name: x.name}); have.add(x.email); add++; }
-  save(); go();
-  alert(`Đã thêm ${add} email nhập tay${ok.length - add ? ", trùng " + (ok.length - add) : ""}${bad ? ", sai định dạng " + bad : ""}. Các email này chỉ dùng cho thư này, không lưu vào Liên hệ.`);
+  save(); box.value = bad.map(x => x.bad).join("\n");   /* chỉ giữ lại các dòng sai để bạn sửa */
+  refExtra();
+  alert(`Đã thêm ${add} email nhập tay${ok.length - add ? ", trùng " + (ok.length - add) : ""}${bad.length ? ", sai định dạng " + bad.length + " (còn giữ trong ô để bạn sửa)" : ""}. Các email này chỉ dùng cho thư này, không lưu vào Liên hệ.`);
 }
-function delExtra(i) { const e = E(); (e.extra ||= []).splice(i, 1); save(); go(); }
+function delExtra(i) { const e = E(); if (!(e.extra || [])[i]) return; const x = e.extra.splice(i, 1)[0]; save(); refExtra(); toast(`Đã xóa ${x.email} khỏi thư.`, "ok"); }
+async function clearExtra() {
+  const e = E(), n = (e.extra || []).length; if (!n) return;
+  if (!(await ask(`Xóa tất cả ${n} email đã thêm ở mục 3? Các email trong Liên hệ không bị ảnh hưởng.`, "Xóa tất cả", 1))) return;
+  e.extra = []; save(); refExtra(); toast("Đã xóa hết email nhập tay.", "ok");
+}
+const extraList = ed => { const L = ed.extra || []; return L.length
+  ? `<div class=exl><div class=exh><b>Đã thêm ${L.length} email</b> <span class=m>(chỉ thư này dùng)</span><button class=g onclick="clearExtra()">Xóa tất cả</button></div><div class=exb>${L.map((x, i) => `<div class=exr><span>${esc(mk(x.email))}${x.name ? ` · ${esc(x.name)}` : ""}</span><button class=g onclick="delExtra(${i})">Xóa</button></div>`).join("")}</div></div>`
+  : `<div class=m style="margin-top:6px">Chưa thêm email nào.</div>`; };
+function refExtra() { const b = $("#exl"); if (b) b.innerHTML = extraList(E()); refSend(); }
 const extraBox = ed => `<div class=fl>3. Thêm email khác <span class=m>(tùy chọn · chỉ dùng cho thư này, không lưu vào Liên hệ nên không cần quản trị viên duyệt)</span></div>
     <textarea id=ex rows=2 style="width:100%" placeholder="ten@gmail.com, Nguyễn Văn A &lt;a@b.com&gt; ... (cách nhau bằng dấu phẩy hoặc xuống dòng)"></textarea>
-    <div><button class=g onclick=addExtra()>Thêm vào thư</button> ${(ed.extra || []).length ? `<span class=m>Đang có ${ed.extra.length} email nhập tay</span>` : ""}</div>
-    ${(ed.extra || []).length ? `<div style="margin-top:6px;max-height:110px;overflow:auto">${ed.extra.slice(0, 100).map((x, i) => `<span class=chip>${esc(mk(x.email))} <a href="#" onclick="delExtra(${i});return false">✕</a></span> `).join("")}${ed.extra.length > 100 ? `<span class=m>... và ${ed.extra.length - 100} email nữa</span>` : ""}</div>` : ""}`;
+    <div><button class=g onclick=addExtra()>+ Thêm vào thư</button></div>
+    <div id=exl>${extraList(ed)}</div>`;
+/* ----- Mục 4: cách gửi thư, trình bày rõ từng kiểu để tránh nhầm ----- */
+function modeBox(ed) {
+  const n = pend(ed).length, g = gsz(ed);
+  const O = [
+    ["bcc", "📨", "Một thư chung · ẩn email người nhận (BCC)", "Một thư gửi cho nhiều người. Mỗi người chỉ thấy email của bạn, không thấy email của người khác. Lời chào là “bạn” chung, không gọi tên từng người.", "Hợp với: thông báo, mời họp, gửi hàng loạt", n ? `sẽ gửi ${Math.ceil(n / g)} thư` : ""],
+    ["cc", "👥", "Một thư chung · hiện email mọi người (CC)", "Ai nhận thư cũng thấy email của tất cả người nhận khác.", "Chỉ dùng cho nhóm quen biết nhau", n ? `sẽ gửi ${Math.ceil(n / g)} thư` : ""],
+    ["one", "✉️", "Gửi riêng từng người", "Mỗi người một thư riêng, gọi đúng tên và thông tin riêng ({{ten}}, {{chucvu}}...). Người nhận chỉ thấy email của mình.", "Hợp với: thư cá nhân hóa. Gửi chậm hơn, tốn nhiều lượt gửi hơn", n ? `sẽ gửi ${n} thư` : ""]];
+  return `<div class=fl>4. Cách gửi thư <span class=m>(chọn một)</span></div>
+    ${O.map(([v, ic, t, d, tip, cnt]) => `<label class="opt mo ${v} ${v == ed.mode ? "on" : ""}"><input type=radio name=mode ${v == ed.mode ? "checked" : ""} onchange="E().mode='${v}';save();go()"><span><b>${ic} ${t}</b><br><span class=m>${d}</span><br><span class=mt>${tip}${cnt ? ` · <b>${cnt}</b>` : ""}</span></span></label>`).join("")}
+    ${ed.mode == "cc" ? `<div class=warn>⚠ <b>CC làm lộ email của ${n > 1 ? `cả ${n} người` : "mọi người"} cho nhau.</b> Nếu không chắc, hãy chọn BCC hoặc Gửi riêng.</div>` : ""}
+    ${ed.mode != "one" ? `<div class=m style="margin-top:6px">Mỗi thư chung chứa tối đa <input type=number min=1 max=500 style="width:62px;padding:2px 5px" value=${ed.grp} onchange="E().grp=Math.min(500,Math.max(1,+this.value||150));save();go()"> người.</div>` : ""}`;
+}
 /* ----- Admin duyệt dữ liệu liên hệ ----- */
 const propSum = x => [x.add && `thêm <b>${x.add}</b> liên hệ`, x.mod && `sửa <b>${x.mod}</b>`, x.del && `xóa <b>${x.del}</b> danh sách`, x.rm && `xóa <b>${x.rm}</b> liên hệ`].filter(Boolean).join(", ") || "không có thay đổi";
 async function propView(i) {
@@ -1023,6 +1044,7 @@ function pickGroups() {   /* các danh sách đang xét: đã chọn, hoặc t�
   return L.map(l => ({l, rows: D.contacts.filter(c => !c.unsub && c.list == l && (!q || (c.email + " " + (c.name || "")).toLowerCase().includes(q)))})).filter(g => g.rows.length);
 }
 function refPick() {
+  if (!$("#pbx")) return;
   const e = E(), done = doneSet(e), sel = new Set(e.pick), G = pickGroups(), multi = G.length > 1; let shown = 0, h = "";
   for (const g of G) {
     if (shown >= 200) break;
@@ -1031,7 +1053,8 @@ function refPick() {
       h += `<label class="pr ${on ? "on" : ""} ${d ? "dn" : ""}"><input type=checkbox data-e="${esc(c.email)}" ${on ? "checked" : ""} ${d ? "disabled" : ""} onchange="pickTog(this)"><span class=pn>${esc(c.name || "(chưa có tên)")}</span><span class=m>${esc(mk(c.email))}${d ? " · đã nhận" : ""}</span></label>`; }
   }
   const total = G.reduce((a, g) => a + g.rows.length, 0);
-  $("#pbx").innerHTML = (h + (total > 200 ? `<div class=m style="padding:6px 8px">Còn ${total - 200} người nữa, hãy dùng ô tìm kiếm để lọc.</div>` : "")) || `<div class=m style="padding:8px">Không có liên hệ phù hợp.</div>`;
+  const box = $("#pbx"); if (!box) return;
+  box.innerHTML = (h + (total > 200 ? `<div class=m style="padding:6px 8px">Còn ${total - 200} người nữa, hãy dùng ô tìm kiếm để lọc.</div>` : "")) || `<div class=m style="padding:8px">Không có liên hệ phù hợp.</div>`;
   refHead(); refSend();
 }
 function refHead() {
