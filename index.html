@@ -479,7 +479,7 @@ function pst(e, at) { const fs = [...(e.clipboardData?.files || [])]; if (fs.len
 const lname = c => lnames(c) + (c.who == "pick" ? ` (chọn ${pend(c).length} người)` : "") + ((c.extra || []).length ? ` + ${c.extra.length} email nhập tay` : "");
 const doneSet = c => new Set(D.sent.filter(s => s.cid == c.id && s.ok).map(s => s.email));
 const pend = c => {
-  const done = doneSet(c), pk = new Set(c.pick || []), m = new Map();
+  const done = c.resend ? new Set() : doneSet(c), pk = new Set(c.pick || []), m = new Map();
   ((c.lists || []).length ? D.contacts : []).filter(x => !x.unsub && (c.lists.includes("*") || c.lists.includes(x.list)) && (c.who != "pick" || pk.has(x.email)) && !done.has(x.email)).forEach(x => m.has(x.email) || m.set(x.email, x));
   const unsubs = new Set(D.contacts.filter(x => x.unsub).map(x => x.email));
   (c.extra || []).forEach(x => !done.has(x.email) && !unsubs.has(x.email) && !m.has(x.email) && m.set(x.email, x));
@@ -521,7 +521,7 @@ function refPick() {
   refHead(); refSend();
 }
 function pickTog(el) { const p = E().pick, x = el.dataset.e, i = p.indexOf(x); if (el.checked && i < 0) p.push(x); if (!el.checked && i >= 0) p.splice(i, 1); el.parentNode.classList.toggle("on", el.checked); save(); refHead(); refSend(); }
-function pickMaster(el) { const e = E(), done = doneSet(e), s = new Set(e.pick); pickList().filter(c => !done.has(c.email)).forEach(c => el.checked ? s.add(c.email) : s.delete(c.email)); e.pick = [...s]; save(); refPick(); }
+function pickMaster(el) { const e = E(), done = skipSet(e), s = new Set(e.pick); pickList().filter(c => !done.has(c.email)).forEach(c => el.checked ? s.add(c.email) : s.delete(c.email)); e.pick = [...s]; save(); refPick(); }
 const refSend = () => { const b = $("#sp"), b2 = $("#sp2"); if (b) b.innerHTML = sendBox(); if (b2) b2.innerHTML = sendBox(1); const xl = $("#exl"); if (xl) xl.innerHTML = extraList(E()); };
 function sendBox(sec) {
   const e = E(), n = pend(e).length, room = Math.max(0, D.set.cap - usedToday());
@@ -540,6 +540,7 @@ function vEdit() {
     ${listBox(ed)}
     ${whoBox(ed)}
     ${extraBox(ed)}
+    ${resendBox(ed)}
     ${modeBox(ed)}
     <div id=sp style="margin-top:12px;padding-top:10px;border-top:1px solid #eee">${sendBox()}</div></div>
     <details ${op("t")} ontoggle="(cur.op ??= {}).t = this.open"><summary>Giao diện thư (màu, phông, cỡ chữ)</summary><div>${thm()}</div></details>
@@ -619,7 +620,8 @@ async function run(id) {
   if (!todo.length) return alert(all.length ? "Hôm nay đã hết hạn mức gửi." : c.who == "pick" ? "Chưa chọn ai, hoặc những người đã chọn đều đã nhận thư này rồi." : "Không còn ai để gửi.");
   const units = []; for (let k = 0; k < todo.length; k += G) units.push(todo.slice(k, k + G));
   const att = c.files.length, nExtra = (c.extra || []).length;
-  if (!(await ask(`Xác nhận gửi thư?\n\n• Tên thư: ${c.name || "(chưa đặt tên)"}\n• Tiêu đề: ${c.subject}\n• Gửi từ: ${U.email}\n• Danh sách: ${lnames(c)}${c.who == "pick" ? " (chỉ những người đã tích chọn)" : ""}${nExtra ? ` + ${nExtra} email nhập tay` : ""}\n• Người nhận: ${todo.length} người\n• Ví dụ: ${todo.slice(0, 3).map(x => x.email).join(", ")}${todo.length > 3 ? ` và ${todo.length - 3} người khác` : ""}\n• Cách gửi: ${units.length} thư${one ? ", mỗi người một thư riêng" : `, ${mode == "bcc" ? "BCC (ẩn email người nhận)" : "CC (HIỆN email của mọi người cho nhau)"}, tối đa ${G} người/thư`}${att ? `\n• Tệp đính kèm: ${att}` : ""}${todo.length < all.length ? `\n\nHôm nay chỉ gửi được ${todo.length}/${all.length} người (giới hạn mỗi ngày), phần còn lại gửi tiếp vào hôm sau.` : ""}\n\nThư đã gửi đi không thể thu hồi.`, "Gửi thư"))) return;
+  if (!(await ask(`Xác nhận gửi thư?\n\n• Tên thư: ${c.name || "(chưa đặt tên)"}\n• Tiêu đề: ${c.subject}\n• Gửi từ: ${U.email}\n• Danh sách: ${lnames(c)}${c.who == "pick" ? " (chỉ những người đã tích chọn)" : ""}${nExtra ? ` + ${nExtra} email nhập tay` : ""}\n• Người nhận: ${todo.length} người${c.resend && todo.some(x => doneSet(c).has(x.email)) ? `\n• ⚠ GỬI LẠI cho ${todo.filter(x => doneSet(c).has(x.email)).length} người đã nhận thư này trước đó` : ""}\n• Ví dụ: ${todo.slice(0, 3).map(x => x.email).join(", ")}${todo.length > 3 ? ` và ${todo.length - 3} người khác` : ""}\n• Cách gửi: ${units.length} thư${one ? ", mỗi người một thư riêng" : `, ${mode == "bcc" ? "BCC (ẩn email người nhận)" : "CC (HIỆN email của mọi người cho nhau)"}, tối đa ${G} người/thư`}${att ? `\n• Tệp đính kèm: ${att}` : ""}${todo.length < all.length ? `\n\nHôm nay chỉ gửi được ${todo.length}/${all.length} người (giới hạn mỗi ngày), phần còn lại gửi tiếp vào hôm sau.` : ""}\n\nThư đã gửi đi không thể thu hồi.`, "Gửi thư"))) return;
+  if (c.resend) { c.resend = false; save(); }
   const per = one ? Math.max(1, D.set.batch) : 1;
   RUN = 1; STOP = 0; LOG = []; let fails = 0;
   say(`Còn ${all.length} người chưa gửi. Hôm nay còn được gửi ${room} người. Sẽ gửi ${units.length} thư.`);
@@ -931,10 +933,10 @@ function parseExtra(txt) {
 }
 /* Kiểm tra từng email: trùng ở đâu thì không được thêm */
 function exCheck(ed, text) {
-  const items = parseExtra(text), actual = new Set(recipList(ed).map(x => x.email)), lm = listPeopleMap(ed), done = doneSet(ed), have = new Set((ed.extra || []).map(x => x.email)), seen = new Set(), ok = [], dup = [], bad = [];
+  const items = parseExtra(text), actual = new Set(recipList(ed).map(x => x.email)), lm = listPeopleMap(ed), done = skipSet(ed), have = new Set((ed.extra || []).map(x => x.email)), seen = new Set(), ok = [], dup = [], bad = [];
   for (const x of items) {
     if (x.bad) { bad.push(x.bad); continue; }
-    const why = have.has(x.email) ? "đã thêm ở mục 3 rồi" : seen.has(x.email) ? "bị nhập lặp trong ô này" : actual.has(x.email) ? `đã nằm trong người nhận (danh sách ${(lm.get(x.email) || []).join(", ")})` : done.has(x.email) ? "đã nhận thư này rồi" : "";
+    const why = have.has(x.email) ? "đã thêm ở mục 3 rồi" : seen.has(x.email) ? "bị nhập lặp trong ô này" : actual.has(x.email) ? `đã nằm trong người nhận (danh sách ${(lm.get(x.email) || []).join(", ")})` : done.has(x.email) ? "đã nhận thư này rồi (bật “Gửi lại” bên dưới nếu muốn gửi tiếp)" : "";
     seen.add(x.email);
     if (why) dup.push({email: x.email, why}); else ok.push(x);
   }
@@ -965,12 +967,12 @@ async function clearExtra() {
 const extraList = ed => {
   const L = ed.extra || []; if (!L.length) return `<div class=m style="margin-top:6px">Chưa thêm email nào.</div>`;
   const actual = new Set(recipList(ed).map(x => x.email)), lm = listPeopleMap(ed), done = doneSet(ed);
-  const tag = x => actual.has(x.email) ? `<span class="tag no">trùng danh sách ${esc((lm.get(x.email) || []).join(", "))} · chỉ gửi 1 thư</span>` : done.has(x.email) ? `<span class="tag no">đã nhận thư này · sẽ không gửi lại</span>` : "";
-  const nd = L.filter(x => tag(x)).length;
+  const tag = x => actual.has(x.email) ? `<span class="tag no">trùng danh sách ${esc((lm.get(x.email) || []).join(", "))} · chỉ gửi 1 thư</span>` : done.has(x.email) ? (ed.resend ? `<span class="tag wait">đã nhận thư này · sẽ gửi lại</span>` : `<span class="tag no">đã nhận thư này · đang bỏ qua</span>`) : "";
+  const nd = L.filter(x => !ed.resend && tag(x) || actual.has(x.email)).length;
   return `<div class=exl><div class=exh><span><b>Đã thêm ${L.length} email</b> <span class=m>(chỉ thư này dùng)</span></span><span>${nd ? `<button class=g onclick="dropDupExtras()">Xóa ${nd} email trùng</button> ` : ""}<button class=g onclick="clearExtra()">Xóa tất cả</button></span></div><div class=exb>${L.map((x, i) => `<div class=exr><span>${esc(mk(x.email))}${x.name ? ` · ${esc(x.name)}` : ""} ${tag(x)}</span><button class=g onclick="delExtra(${i})">Xóa</button></div>`).join("")}</div></div>`;
 };
 function dropDupExtras() {
-  const e = E(), actual = new Set(recipList(e).map(x => x.email)), done = doneSet(e), before = (e.extra || []).length;
+  const e = E(), actual = new Set(recipList(e).map(x => x.email)), done = skipSet(e), before = (e.extra || []).length;
   e.extra = (e.extra || []).filter(x => !actual.has(x.email) && !done.has(x.email)); save(); refExtra(); toast(`Đã xóa ${before - e.extra.length} email trùng.`, "ok");
 }
 function refExtra() { const b = $("#exl"); if (b) b.innerHTML = extraList(E()); refSend(); }
@@ -979,6 +981,14 @@ const extraBox = ed => `<div class=fl>3. Thêm email khác <span class=m>(tùy c
     <div id=exw class=warn style="display:${cur.exdup ? "block" : "none"}">${cur.exdup || ""}</div>
     <div style="margin-top:6px"><button class=g id=exadd onclick=addExtra()>+ Thêm vào thư</button></div>
     <div id=exl>${extraList(ed)}</div>`;
+function resendBox(ed) {
+  const n = doneSet(ed).size; if (!n) return "";
+  return `<label class="opt ${ed.resend ? "on" : ""}" style="margin-top:12px"><input type=checkbox ${ed.resend ? "checked" : ""} onchange="resendTog(this)"><span><b>Gửi lại cho cả ${n} người đã nhận thư này</b><br><span class=m>${ed.resend ? "Đang BẬT: những người đã nhận sẽ nhận thư thêm một lần nữa." : "Đang tắt: thư chỉ gửi cho người chưa nhận, tránh gửi lặp. Tích vào đây nếu muốn gửi lại."}</span></span></label>`;
+}
+function resendTog(el) {
+  E().resend = el.checked; save();
+  const t = $("#ex") ? $("#ex").value : ""; go(); if (t && $("#ex")) { $("#ex").value = t; exLive(); }
+}
 /* ----- Mục 4: cách gửi thư, trình bày rõ từng kiểu để tránh nhầm ----- */
 function modeBox(ed) {
   const n = pend(ed).length;
@@ -1053,6 +1063,8 @@ async function addContact() {
   alert("Đã thêm liên hệ." + (ME && ME.role != "admin" ? " Liên hệ này chờ quản trị viên duyệt mới lên Kho chung." : ""));
 }
 
+/* Người đã nhận thư này: mặc định bỏ qua cho khỏi gửi lặp, nhưng luôn có thể bật "Gửi lại" */
+const skipSet = e => e.resend ? new Set() : doneSet(e);
 /* ---------- Email trùng ---------- */
 function listPeopleMap(ed) {   /* email → các danh sách đang chọn có email đó */
   const L = ed.lists || [], m = new Map();
@@ -1082,7 +1094,7 @@ function refPick() {
     if (shown >= 200) break;
     if (multi) h += `<div class=gh><label><input type=checkbox data-g="${esc(g.l)}" onchange="pickGroup(this)"> <b>${esc(g.l)}</b> <span class=m>(${g.rows.length}) · chọn cả danh sách</span></label></div>`;
     for (const c of g.rows) { if (shown++ >= 200) break; const d = done.has(c.email), on = sel.has(c.email);
-      h += `<label class="pr ${on ? "on" : ""} ${d ? "dn" : ""}"><input type=checkbox data-e="${esc(c.email)}" ${on ? "checked" : ""} ${d ? "disabled" : ""} onchange="pickTog(this)"><span class=pn>${esc(c.name || "(chưa có tên)")}</span><span class=m>${esc(mk(c.email))}${d ? " · đã nhận" : ""}</span>${(lm.get(c.email) || []).length > 1 ? `<span class="tag wait">trùng ở: ${esc(lm.get(c.email).filter(l => l != c.list).join(", "))}</span>` : ""}</label>`; }
+      h += `<label class="pr ${on ? "on" : ""}"><input type=checkbox data-e="${esc(c.email)}" ${on ? "checked" : ""} onchange="pickTog(this)"><span class=pn>${esc(c.name || "(chưa có tên)")}</span><span class=m>${esc(mk(c.email))}</span>${d ? `<span class="tag ${e.resend ? "wait" : "no"}">đã nhận · ${e.resend ? "sẽ gửi lại" : "đang bỏ qua"}</span>` : ""}${(lm.get(c.email) || []).length > 1 ? `<span class="tag wait">trùng ở: ${esc(lm.get(c.email).filter(l => l != c.list).join(", "))}</span>` : ""}</label>`; }
   }
   const total = G.reduce((a, g) => a + g.rows.length, 0);
   const box = $("#pbx"); if (!box) return;
@@ -1091,7 +1103,7 @@ function refPick() {
 }
 function refHead() {
   const e = E(), pm = $("#pm"); if (!pm) return;
-  const done = doneSet(e), sel = new Set(e.pick), ok = pickList().filter(c => !done.has(c.email)), n = ok.filter(c => sel.has(c.email)).length;
+  const done = skipSet(e), sel = new Set(e.pick), ok = pickList().filter(c => !done.has(c.email)), n = ok.filter(c => sel.has(c.email)).length;
   pm.checked = ok.length > 0 && n == ok.length; pm.indeterminate = n > 0 && n < ok.length;
   $("#pmt").textContent = ` Chọn tất cả (${ok.length})`; $("#pc").textContent = `Đã chọn ${pend(e).length}`;
   const gi = [...document.querySelectorAll("#pbx input[data-g]")];
@@ -1105,7 +1117,7 @@ function pickTog(el) {
   save(); refHead(); refSend();
 }
 function pickGroup(el) {
-  const e = E(), done = doneSet(e), s = new Set(e.pick), g = pickGroups().find(x => x.l == el.dataset.g); if (!g) return;
+  const e = E(), done = skipSet(e), s = new Set(e.pick), g = pickGroups().find(x => x.l == el.dataset.g); if (!g) return;
   g.rows.filter(c => !done.has(c.email)).forEach(c => el.checked ? s.add(c.email) : s.delete(c.email)); e.pick = [...s]; save(); refPick();
   const lm = listPeopleMap(e), nd = g.rows.filter(c => (lm.get(c.email) || []).length > 1).length;
   if (el.checked && nd) toast(`⚠ ${nd} người trong "${g.l}" cũng nằm ở danh sách khác. Mỗi email chỉ nhận 1 thư, không gửi lặp.`, "info");
@@ -1115,17 +1127,17 @@ function pickGroup(el) {
 const recipList = e => pend(Object.assign({}, e, {extra: []}));
 function whoBox(ed) {
   if (!(ed.lists || []).length) return `<div class=fl>2. Gửi cho ai trong danh sách?</div><div class=m>Chọn danh sách ở mục 1 để hiện lựa chọn này.</div>`;
-  const n = recipList(Object.assign({}, ed, {who: "all"})).length, pk = ed.who == "pick";
+  const n = recipList(Object.assign({}, ed, {who: "all"})).length, pk = ed.who == "pick", skipN = ed.resend ? 0 : recipList(Object.assign({}, ed, {who: "all", resend: true})).length - n;
   return `<div class=fl>2. Gửi cho ai trong các danh sách đã chọn?</div>
-    <label class="opt ${pk ? "" : "on"}"><input type=radio name=who ${pk ? "" : "checked"} onchange="E().who='all';save();go()"><span><b>Tất cả ${n} người</b> trong các danh sách đã chọn</span></label>
+    <label class="opt ${pk ? "" : "on"}"><input type=radio name=who ${pk ? "" : "checked"} onchange="E().who='all';save();go()"><span><b>Tất cả ${n} người</b> trong các danh sách đã chọn${skipN ? ` <span class=m>· bỏ qua ${skipN} người đã nhận thư này</span>` : ""}</span></label>
     <label class="opt ${pk ? "on" : ""}"><input type=radio name=who ${pk ? "checked" : ""} onchange="E().who='pick';save();go()"><span><b>Chỉ một số người</b> · tôi sẽ tự tích chọn ở bên dưới</span></label>
     ${pk ? pickBox() : ""}`;
 }
 function sendBox(sec) {
-  const e = E(), all = pend(e), n = all.length, nList = recipList(e).length, nExtra = n - nList, room = Math.max(0, D.set.cap - usedToday()), none = !(e.lists || []).length && !(e.extra || []).length, nDup = (e.who == "pick" ? 0 : dupAcross(e).length) + (e.extra || []).filter(x => recipList(e).some(y => y.email == x.email)).length;
+  const e = E(), all = pend(e), n = all.length, nList = recipList(e).length, nExtra = n - nList, room = Math.max(0, D.set.cap - usedToday()), none = !(e.lists || []).length && !(e.extra || []).length, skipN = e.resend ? 0 : pend(Object.assign({}, e, {resend: true})).length - n, nDup = (e.who == "pick" ? 0 : dupAcross(e).length) + (e.extra || []).filter(x => recipList(e).some(y => y.email == x.email)).length;
   const detail = n ? `<br><span class=m>${nList ? `${nList} người từ <b>${esc(lnames(e))}</b>${e.who == "pick" ? " (đã tích chọn)" : ""}` : ""}${nList && nExtra ? " + " : ""}${nExtra ? `${nExtra} email nhập tay` : ""}</span>${nDup ? `<br><span class=m style="color:#9a1c1c">⚠ ${nDup} email bị trùng nên chỉ gửi 1 lần mỗi email.</span>` : ""}
     <details><summary class=m style="cursor:pointer">Xem danh sách người nhận</summary><div class=m style="max-height:140px;overflow:auto">${all.slice(0, 100).map(x => esc(mk(x.email)) + (x.name ? " · " + esc(x.name) : "")).join("<br>")}${n > 100 ? `<br>... và ${n - 100} người nữa` : ""}</div></details>` : "";
-  return `<div class=sum>${n ? `<b>${n}</b> người sẽ nhận → <b>${nMsg(e, n)}</b> thư` : (none ? `<span style="color:#b00">Chưa chọn người nhận.</span> Hãy tích danh sách ở mục 1 hoặc nhập email ở mục 3.` : e.who == "pick" ? "Chưa tích chọn ai để gửi." : "Không còn ai để gửi.")}${n > room ? ` · <span style="color:#b00">hôm nay chỉ gửi được ${room} người, phần còn lại bấm Gửi tiếp vào hôm sau</span>` : ""}${detail}</div>
+  return `<div class=sum>${n ? `<b>${n}</b> người sẽ nhận → <b>${nMsg(e, n)}</b> thư` : (none ? `<span style="color:#b00">Chưa chọn người nhận.</span> Hãy tích danh sách ở mục 1 hoặc nhập email ở mục 3.` : e.who == "pick" ? "Chưa tích chọn ai để gửi." : "Không còn ai để gửi.")}${n > room ? ` · <span style="color:#b00">hôm nay chỉ gửi được ${room} người, phần còn lại bấm Gửi tiếp vào hôm sau</span>` : ""}${detail}${skipN ? `<br><span class=m style="color:#7a5a00">ℹ ${skipN} người đã nhận thư này nên được bỏ qua. Muốn gửi lại, tích “Gửi lại cho cả … người đã nhận” ở phía trên.</span>` : ""}${e.resend && doneSet(e).size ? `<br><span class=m style="color:#9a1c1c">⚠ Đang bật gửi lại: người đã nhận trước đó sẽ nhận thêm một thư nữa.</span>` : ""}</div>
     <div class=rr><button class=g onclick=test()>📧 Gửi thử cho tôi</button><button ${n && !RUN ? "" : "disabled"} onclick="run('${e.id}')">🚀 Gửi thư cho ${n} người</button>${RUN ? `<button class=g onclick="STOP=1">Dừng</button>` : ""}</div>
     ${LOG.length ? `<pre id=${sec ? "log2" : "log"} style="max-height:130px">${esc(LOG.join("\n"))}</pre>` : ""}`;
 }
